@@ -154,6 +154,61 @@ class DefaultQueryServiceTest {
     }
 
     @Test
+    void shouldRouteIdentifySourceThroughGenericEntryPoint() {
+
+        InMemoryKnowledgeGraph graph =
+                graphWithEvidence();
+
+        DefaultQueryService service =
+                new DefaultQueryService(
+                        graph,
+                        new DefaultKnowledgeProcessReconstructor(
+                                graph
+                        )
+                );
+
+        QueryResponse response =
+                service.execute(
+                        request(
+                                QueryIntent.IDENTIFY_SOURCE,
+                                "capacitacao-agricultores",
+                                "acao-210v"
+                        )
+                );
+
+        assertEquals(
+                1,
+                response.getEvidences().size()
+        );
+
+        assertEquals(
+                1,
+                response.getSources().size()
+        );
+
+        assertEquals(
+                "SOURCE:lista-presenca-001",
+                response.getSources()
+                        .get(0)
+                        .getReference()
+        );
+
+        assertEquals(
+                List.of(
+                        "PROCESS",
+                        "ACTIVITY",
+                        "EVIDENCE",
+                        "SOURCE"
+                ),
+                response.getTrace()
+                        .getSteps()
+                        .stream()
+                        .map(step -> step.getType())
+                        .toList()
+        );
+    }
+
+    @Test
     void shouldRejectUnsupportedIntent() {
 
         DefaultQueryService service =

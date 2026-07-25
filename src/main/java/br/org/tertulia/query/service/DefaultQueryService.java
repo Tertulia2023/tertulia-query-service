@@ -100,11 +100,19 @@ public final class DefaultQueryService
                         reconstructor
                 );
 
+        IdentifySourceQueryService identifySource =
+                new IdentifySourceQueryService(
+                        graph,
+                        reconstructor
+                );
+
         return Map.of(
                 QueryIntent.VERIFY_OCCURRENCE,
                 verifyOccurrence::execute,
                 QueryIntent.FIND_EVIDENCE,
-                findEvidence
+                findEvidence,
+                QueryIntent.IDENTIFY_SOURCE,
+                identifySource
         );
     }
 }
