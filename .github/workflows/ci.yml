@@ -1,0 +1,50 @@
+name: Query Service CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Query Service
+        uses: actions/checkout@v6
+        with:
+          path: query-service
+
+      - name: Checkout TERTULIA Kernel
+        uses: actions/checkout@v6
+        with:
+          repository: Tertulia2023/tertulia-kernel
+          ref: c453ea5f94b1ad44200704e14e3de57539fa80dc
+          path: tertulia-kernel
+          ssh-key: ${{ secrets.TERTULIA_KERNEL_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Remove pre-existing TERTULIA Maven artifacts
+        shell: bash
+        run: rm -rf "$HOME/.m2/repository/br/org/tertulia"
+
+      - name: Build and install Kernel
+        working-directory: tertulia-kernel
+        run: mvn -B -ntp clean install
+
+      - name: Build and test Query Service
+        working-directory: query-service
+        run: mvn -B -ntp clean test
