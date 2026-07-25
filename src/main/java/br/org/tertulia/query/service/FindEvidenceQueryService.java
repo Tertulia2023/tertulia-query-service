@@ -3,8 +3,6 @@ package br.org.tertulia.query.service;
 import br.org.tertulia.kernel.KnowledgeActivity;
 import br.org.tertulia.kernel.KnowledgeEvidence;
 import br.org.tertulia.kernel.KnowledgeGraph;
-import br.org.tertulia.kernel.KnowledgeLink;
-import br.org.tertulia.kernel.KnowledgeLinkType;
 import br.org.tertulia.kernel.KnowledgeNode;
 import br.org.tertulia.kernel.KnowledgeProcessReconstructor;
 import br.org.tertulia.kernel.KnowledgeProcessSnapshot;
@@ -16,6 +14,7 @@ import br.org.tertulia.query.contract.AnswerTrace;
 import br.org.tertulia.query.contract.QueryIntent;
 import br.org.tertulia.query.contract.QueryRequest;
 import br.org.tertulia.query.contract.QueryResponse;
+import br.org.tertulia.query.kernel.KernelEvidenceSourceResolver;
 import br.org.tertulia.query.kernel.KernelProcessContextResolver;
 import br.org.tertulia.query.kernel.KernelSubjectLookup;
 
@@ -30,6 +29,7 @@ public final class FindEvidenceQueryService
 
     private final KernelSubjectLookup subjectLookup;
     private final KernelProcessContextResolver contextResolver;
+    private final KernelEvidenceSourceResolver evidenceSourceResolver;
 
     public FindEvidenceQueryService(
             KnowledgeGraph graph,
@@ -50,6 +50,9 @@ public final class FindEvidenceQueryService
                                 "reconstructor must not be null"
                         )
                 );
+
+        this.evidenceSourceResolver =
+                new KernelEvidenceSourceResolver();
     }
 
     @Override
@@ -132,7 +135,7 @@ public final class FindEvidenceQueryService
         }
 
         List<KnowledgeEvidence> evidences =
-                findProducedEvidences(
+                evidenceSourceResolver.findProducedEvidences(
                         snapshot,
                         activity
                 );
@@ -180,7 +183,7 @@ public final class FindEvidenceQueryService
             );
 
             List<KnowledgeSource> sources =
-                    findUsedSources(
+                    evidenceSourceResolver.findUsedSources(
                             snapshot,
                             evidence
                     );
@@ -230,60 +233,6 @@ public final class FindEvidenceQueryService
                 limitations,
                 List.of()
         );
-    }
-
-    private List<KnowledgeEvidence> findProducedEvidences(
-            KnowledgeProcessSnapshot snapshot,
-            KnowledgeActivity activity
-    ) {
-        Map<String, KnowledgeEvidence> result =
-                new LinkedHashMap<>();
-
-        for (KnowledgeLink link : snapshot.getLinks()) {
-
-            if (link.getType()
-                    == KnowledgeLinkType.PRODUCES_EVIDENCE
-                    && link.getSource()
-                    .getNodeKey()
-                    .equals(activity.getNodeKey())
-                    && link.getTarget()
-                    instanceof KnowledgeEvidence evidence) {
-
-                result.putIfAbsent(
-                        evidence.getNodeKey(),
-                        evidence
-                );
-            }
-        }
-
-        return List.copyOf(result.values());
-    }
-
-    private List<KnowledgeSource> findUsedSources(
-            KnowledgeProcessSnapshot snapshot,
-            KnowledgeEvidence evidence
-    ) {
-        Map<String, KnowledgeSource> result =
-                new LinkedHashMap<>();
-
-        for (KnowledgeLink link : snapshot.getLinks()) {
-
-            if (link.getType()
-                    == KnowledgeLinkType.USES_SOURCE
-                    && link.getSource()
-                    .getNodeKey()
-                    .equals(evidence.getNodeKey())
-                    && link.getTarget()
-                    instanceof KnowledgeSource source) {
-
-                result.putIfAbsent(
-                        source.getNodeKey(),
-                        source
-                );
-            }
-        }
-
-        return List.copyOf(result.values());
     }
 
     private List<AnswerTrace.Step> processTrace(
