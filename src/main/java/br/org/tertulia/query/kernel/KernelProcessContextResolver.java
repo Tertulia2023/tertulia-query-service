@@ -1,11 +1,12 @@
 package br.org.tertulia.query.kernel;
 
 import br.org.tertulia.kernel.KnowledgeNode;
-import br.org.tertulia.kernel.KnowledgeProcessReconstructor;
 import br.org.tertulia.kernel.KnowledgeProcessSnapshot;
+import br.org.tertulia.kernel.KnowledgeProcessReconstructor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 public final class KernelProcessContextResolver {
@@ -37,7 +38,43 @@ public final class KernelProcessContextResolver {
             );
         }
 
-        List<KnowledgeProcessSnapshot> matches =
+        List<KnowledgeProcessSnapshot> snapshots =
+                reconstructCandidates(candidates);
+
+        String trimmedReference =
+                processReference.trim();
+
+        List<KnowledgeProcessSnapshot> exactIdMatches =
+                snapshots.stream()
+                        .filter(snapshot ->
+                                snapshot.getProcess()
+                                        .getId()
+                                        .equals(trimmedReference)
+                        )
+                        .toList();
+
+        if (!exactIdMatches.isEmpty()) {
+            return exactIdMatches;
+        }
+
+        String normalizedReference =
+                normalize(processReference);
+
+        return snapshots.stream()
+                .filter(snapshot ->
+                        snapshot.getProcess().getName() != null
+                                && normalize(
+                                snapshot.getProcess()
+                                        .getName()
+                        ).equals(normalizedReference)
+                )
+                .toList();
+    }
+
+    private List<KnowledgeProcessSnapshot> reconstructCandidates(
+            List<KnowledgeNode> candidates
+    ) {
+        List<KnowledgeProcessSnapshot> snapshots =
                 new ArrayList<>();
 
         for (KnowledgeNode candidate : candidates) {
@@ -48,22 +85,22 @@ public final class KernelProcessContextResolver {
             );
 
             try {
-                KnowledgeProcessSnapshot snapshot =
-                        reconstructor.reconstruct(candidate);
-
-                if (snapshot.getProcess()
-                        .getId()
-                        .equals(processReference)) {
-
-                    matches.add(snapshot);
-                }
-
+                snapshots.add(
+                        reconstructor.reconstruct(candidate)
+                );
             } catch (IllegalArgumentException ignored) {
                 // Candidate exists in the graph but is not
                 // reconstructable within a knowledge process.
             }
         }
 
-        return List.copyOf(matches);
+        return List.copyOf(snapshots);
+    }
+
+    private String normalize(String value) {
+        return value
+                .trim()
+                .replaceAll("\\s+", " ")
+                .toLowerCase(Locale.ROOT);
     }
 }

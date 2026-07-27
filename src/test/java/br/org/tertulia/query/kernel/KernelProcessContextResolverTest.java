@@ -5,6 +5,7 @@ import br.org.tertulia.kernel.KnowledgeNode;
 import br.org.tertulia.kernel.KnowledgeNodeType;
 import br.org.tertulia.kernel.KnowledgeProcess;
 import br.org.tertulia.kernel.KnowledgeProcessSnapshot;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -16,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class KernelProcessContextResolverTest {
 
     @Test
-    void shouldResolveCandidateWithinRequestedProcess() {
+    void shouldResolveCandidateByExactProcessId() {
 
         KnowledgeNode candidate =
                 node("capacitacao-agricultores");
@@ -25,7 +26,8 @@ class KernelProcessContextResolverTest {
                 new KernelProcessContextResolver(
                         anchor -> snapshot(
                                 anchor,
-                                "acao-210v"
+                                "acao-210v",
+                                "Execução da Ação 210V"
                         )
                 );
 
@@ -45,6 +47,150 @@ class KernelProcessContextResolverTest {
     }
 
     @Test
+    void shouldResolveCandidateByHumanReadableProcessName() {
+
+        KnowledgeNode candidate =
+                node("capacitacao-agricultores");
+
+        KernelProcessContextResolver resolver =
+                new KernelProcessContextResolver(
+                        anchor -> snapshot(
+                                anchor,
+                                "acao-210v",
+                                "Execução da Ação 210V"
+                        )
+                );
+
+        List<KnowledgeProcessSnapshot> result =
+                resolver.resolve(
+                        List.of(candidate),
+                        "Execução da Ação 210V"
+                );
+
+        assertEquals(1, result.size());
+        assertEquals(
+                "acao-210v",
+                result.get(0)
+                        .getProcess()
+                        .getId()
+        );
+    }
+
+    @Test
+    void shouldNormalizeCaseAndWhitespaceForProcessName() {
+
+        KnowledgeNode candidate =
+                node("capacitacao-agricultores");
+
+        KernelProcessContextResolver resolver =
+                new KernelProcessContextResolver(
+                        anchor -> snapshot(
+                                anchor,
+                                "acao-210v",
+                                "Execução   da Ação 210V"
+                        )
+                );
+
+        List<KnowledgeProcessSnapshot> result =
+                resolver.resolve(
+                        List.of(candidate),
+                        "  EXECUÇÃO da ação 210v  "
+                );
+
+        assertEquals(1, result.size());
+        assertEquals(
+                "acao-210v",
+                result.get(0)
+                        .getProcess()
+                        .getId()
+        );
+    }
+
+    @Test
+    void shouldPreferExactProcessIdOverHumanReadableName() {
+
+        KnowledgeNode first =
+                node("candidate-one");
+
+        KnowledgeNode second =
+                node("candidate-two");
+
+        KernelProcessContextResolver resolver =
+                new KernelProcessContextResolver(
+                        anchor -> {
+                            if (anchor.getNodeId()
+                                    .equals("candidate-one")) {
+
+                                return snapshot(
+                                        anchor,
+                                        "acao-210v",
+                                        "Different Process"
+                                );
+                            }
+
+                            return snapshot(
+                                    anchor,
+                                    "other-process",
+                                    "acao-210v"
+                            );
+                        }
+                );
+
+        List<KnowledgeProcessSnapshot> result =
+                resolver.resolve(
+                        List.of(first, second),
+                        "acao-210v"
+                );
+
+        assertEquals(1, result.size());
+        assertEquals(
+                "acao-210v",
+                result.get(0)
+                        .getProcess()
+                        .getId()
+        );
+    }
+
+    @Test
+    void shouldPreserveAmbiguousHumanReadableProcessMatches() {
+
+        KnowledgeNode first =
+                node("candidate-one");
+
+        KnowledgeNode second =
+                node("candidate-two");
+
+        KernelProcessContextResolver resolver =
+                new KernelProcessContextResolver(
+                        anchor -> {
+                            if (anchor.getNodeId()
+                                    .equals("candidate-one")) {
+
+                                return snapshot(
+                                        anchor,
+                                        "process-one",
+                                        "Shared Process"
+                                );
+                            }
+
+                            return snapshot(
+                                    anchor,
+                                    "process-two",
+                                    "shared   process"
+                            );
+                        }
+                );
+
+        assertEquals(
+                2,
+                resolver.resolve(
+                        List.of(first, second),
+                        " SHARED PROCESS "
+                ).size()
+        );
+    }
+
+    @Test
     void shouldRejectCandidateFromDifferentProcess() {
 
         KnowledgeNode candidate =
@@ -54,7 +200,8 @@ class KernelProcessContextResolverTest {
                 new KernelProcessContextResolver(
                         anchor -> snapshot(
                                 anchor,
-                                "outro-processo"
+                                "outro-processo",
+                                "Outro Processo"
                         )
                 );
 
@@ -79,7 +226,8 @@ class KernelProcessContextResolverTest {
                 new KernelProcessContextResolver(
                         anchor -> snapshot(
                                 anchor,
-                                "acao-210v"
+                                "acao-210v",
+                                "Execução da Ação 210V"
                         )
                 );
 
@@ -122,7 +270,8 @@ class KernelProcessContextResolverTest {
                 new KernelProcessContextResolver(
                         anchor -> snapshot(
                                 anchor,
-                                "acao-210v"
+                                "acao-210v",
+                                "Execução da Ação 210V"
                         )
                 );
 
@@ -137,17 +286,22 @@ class KernelProcessContextResolverTest {
 
     private static KnowledgeProcessSnapshot snapshot(
             KnowledgeNode anchor,
-            String processId
+            String processId,
+            String processName
     ) {
         return new KnowledgeProcessSnapshot(
                 anchor,
-                process(processId),
+                process(
+                        processId,
+                        processName
+                ),
                 List.of()
         );
     }
 
     private static KnowledgeProcess process(
-            String id
+            String id,
+            String name
     ) {
         return new KnowledgeProcess() {
 
@@ -158,12 +312,12 @@ class KernelProcessContextResolverTest {
 
             @Override
             public String getName() {
-                return id;
+                return name;
             }
 
             @Override
             public String getDescription() {
-                return id;
+                return name;
             }
 
             @Override
