@@ -154,6 +154,84 @@ class DefaultQueryServiceTest {
     }
 
     @Test
+    void shouldResolveHumanReadableReferencesThroughGenericEntryPoint() {
+
+        InMemoryKnowledgeGraph graph =
+                graphWithEvidence();
+
+        DefaultQueryService service =
+                new DefaultQueryService(
+                        graph,
+                        new DefaultKnowledgeProcessReconstructor(
+                                graph
+                        )
+                );
+
+        QueryResponse occurrence =
+                service.execute(
+                        request(
+                                QueryIntent.VERIFY_OCCURRENCE,
+                                "  CAPACITAÇÃO dos agricultores  ",
+                                "  EXECUÇÃO da ação 210v  "
+                        )
+                );
+
+        QueryResponse evidence =
+                service.execute(
+                        request(
+                                QueryIntent.FIND_EVIDENCE,
+                                "Capacitação dos agricultores",
+                                "Execução da Ação 210V"
+                        )
+                );
+
+        QueryResponse source =
+                service.execute(
+                        request(
+                                QueryIntent.IDENTIFY_SOURCE,
+                                "Capacitação dos agricultores",
+                                "Execução da Ação 210V"
+                        )
+                );
+
+        assertEquals(
+                1,
+                occurrence.getEvidences().size()
+        );
+
+        assertEquals(
+                1,
+                evidence.getEvidences().size()
+        );
+
+        assertEquals(
+                1,
+                source.getSources().size()
+        );
+
+        assertEquals(
+                "EVIDENCE:evidencia-capacitacao-001",
+                occurrence.getEvidences()
+                        .get(0)
+                        .getReference()
+        );
+
+        assertEquals(
+                "EVIDENCE:evidencia-capacitacao-001",
+                evidence.getEvidences()
+                        .get(0)
+                        .getReference()
+        );
+
+        assertEquals(
+                "SOURCE:lista-presenca-001",
+                source.getSources()
+                        .get(0)
+                        .getReference()
+        );
+    }
+
+    @Test
     void shouldRouteIdentifySourceThroughGenericEntryPoint() {
 
         InMemoryKnowledgeGraph graph =
