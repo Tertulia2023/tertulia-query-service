@@ -18,9 +18,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
-    env:
-      MAVEN_REPO_LOCAL: ${{ runner.temp }}/m2-repro
-
     steps:
       - name: Checkout Query Service
         uses: actions/checkout@v6
@@ -47,26 +44,10 @@ jobs:
 
       - name: Build and install Kernel in isolated Maven repository
         working-directory: tertulia-kernel
-        run: >
-          mvn
-          -Dmaven.repo.local="$MAVEN_REPO_LOCAL"
-          --batch-mode
-          --no-transfer-progress
-          clean install
+        run: mvn -Dmaven.repo.local="$RUNNER_TEMP/m2-repro" --batch-mode --no-transfer-progress clean install
 
       - name: Verify Kernel dependency resolution
-        run: >
-          mvn
-          -Dmaven.repo.local="$MAVEN_REPO_LOCAL"
-          --batch-mode
-          --no-transfer-progress
-          dependency:tree
-          -Dincludes=br.org.tertulia:tertulia-kernel
+        run: mvn -Dmaven.repo.local="$RUNNER_TEMP/m2-repro" --batch-mode --no-transfer-progress dependency:tree -Dincludes=br.org.tertulia:tertulia-kernel
 
       - name: Test Query Service using isolated Maven repository
-        run: >
-          mvn
-          -Dmaven.repo.local="$MAVEN_REPO_LOCAL"
-          --batch-mode
-          --no-transfer-progress
-          clean test
+        run: mvn -Dmaven.repo.local="$RUNNER_TEMP/m2-repro" --batch-mode --no-transfer-progress clean test
