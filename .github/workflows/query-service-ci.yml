@@ -1,0 +1,53 @@
+name: Query Service CI
+
+on:
+  push:
+    branches:
+      - main
+      - issue-2-reproducible-build-ci
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Reproducible Maven build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Query Service
+        uses: actions/checkout@v6
+
+      - name: Checkout private Kernel
+        uses: actions/checkout@v6
+        with:
+          repository: Tertulia2023/tertulia-kernel
+          ref: main
+          path: tertulia-kernel
+          ssh-key: ${{ secrets.TERTULIA_KERNEL_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Show tool versions
+        run: |
+          java -version
+          mvn -version
+
+      - name: Build and install Kernel in isolated Maven repository
+        working-directory: tertulia-kernel
+        run: mvn -Dmaven.repo.local="$RUNNER_TEMP/m2-repro" --batch-mode --no-transfer-progress clean install
+
+      - name: Verify Kernel dependency resolution
+        run: mvn -Dmaven.repo.local="$RUNNER_TEMP/m2-repro" --batch-mode --no-transfer-progress dependency:tree -Dincludes=br.org.tertulia:tertulia-kernel
+
+      - name: Test Query Service using isolated Maven repository
+        run: mvn -Dmaven.repo.local="$RUNNER_TEMP/m2-repro" --batch-mode --no-transfer-progress clean test
